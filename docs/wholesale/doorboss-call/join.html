@@ -84,7 +84,7 @@ body.preview #pre,body.preview #ended{display:none!important}
   <section id="stage">
     <div id="sOff" class="waitS"><div><b style="color:#0e1620;font-size:18px">You're in.</b><br>Your rep will show you something here in a moment.</div></div>
     <div id="sNum" hidden></div>
-    <div id="sImg" hidden><img id="slideImg" alt="Presentation slide"><div class="pg" id="pg"></div></div>
+    <div id="sImg" hidden><img id="slideImg" alt="Presentation slide"><div class="pg" id="pg"></div><div class="pg" id="sideHint" hidden style="font-weight:600;letter-spacing:0">Turn your phone sideways for a bigger view</div></div>
     <div id="sScr" hidden><div id="zoom"><video id="sv" autoplay playsinline muted></video><div id="scrWait" class="waitS" style="position:absolute;inset:0;color:#cbd6df">Your rep is starting to share their screen…</div></div><div id="zoomHint">Pinch to zoom · double-tap to reset</div></div>
   </section>
 </div>
@@ -196,7 +196,7 @@ body.preview #pre,body.preview #ended{display:none!important}
       S.next = {}; const el = $('sNum'), keepTop = el.scrollTop; el.innerHTML = numbersHtml(st); animate(el); S.prev = S.next;
       const a = el.querySelector('.ask'); if (a && st.asked !== S.lastAsked) { try { a.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} } S.lastAsked = st.asked;
     }
-    if (mode === 'native' && i > 0) { const src = '/deck/' + (st.lang === 'es' ? 'es' : 'en') + '/' + String(i).padStart(2, '0') + '.jpg'; if ($('slideImg').getAttribute('src') !== src) $('slideImg').src = src; $('pg').textContent = 'Slide ' + i + ' of ' + DECK_N; }
+    if (mode === 'native' && i > 0) { const src = '/deck/' + (st.lang === 'es' ? 'es' : 'en') + '/' + String(i).padStart(2, '0') + '.jpg'; if ($('slideImg').getAttribute('src') !== src) $('slideImg').src = src; $('pg').textContent = 'Slide ' + i + ' of ' + DECK_N; $('sideHint').hidden = PREVIEW || !(window.innerWidth < 600 && window.innerHeight > window.innerWidth); }
     $('scrWait').hidden = S.scr; if (PREVIEW) $('scrWait').textContent = 'They see the window you share here, fit to their screen width (they can pinch to zoom).';
   }
   function setState(st) {
@@ -220,12 +220,12 @@ body.preview #pre,body.preview #ended{display:none!important}
 
   /* ---------- pinch to zoom the shared screen (fallback mode) ---------- */
   (function zoom() {
-    const box = $('zoom'), v = $('sv'), pts = new Map(); let sc = 1, tx = 0, ty = 0, d0 = 0, s0 = 1, last = null, lastTap = 0;
+    const box = $('zoom'), v = $('sv'), pts = new Map(); let sc = 1, tx = 0, ty = 0, d0 = 0, s0 = 1, last = null, lastTap = 0, cx = 0, cy = 0;
     const apply = () => { const maxX = box.clientWidth * (sc - 1), maxY = Math.max(0, v.clientHeight * sc - box.clientHeight); tx = Math.min(0, Math.max(-maxX, tx)); ty = Math.min(0, Math.max(-maxY, ty)); v.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')'; };
-    box.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a.x - b.x, a.y - b.y); s0 = sc; } last = { x: e.clientX, y: e.clientY };
+    box.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()], r = box.getBoundingClientRect(); d0 = Math.hypot(a.x - b.x, a.y - b.y); s0 = sc; cx = ((a.x + b.x) / 2 - r.left - tx) / sc; cy = ((a.y + b.y) / 2 - r.top - ty) / sc; }   // the point between the fingers stays under the fingers last = { x: e.clientX, y: e.clientY };
       const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { sc = sc > 1 ? 1 : 2.5; tx = sc > 1 ? -(e.clientX - box.getBoundingClientRect().left) * 1.5 : 0; ty = 0; apply(); } lastTap = now; });
     box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d0) { sc = Math.min(4, Math.max(1, s0 * d / d0)); apply(); } }
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d0) { const r = box.getBoundingClientRect(); sc = Math.min(4, Math.max(1, s0 * d / d0)); tx = (a.x + b.x) / 2 - r.left - cx * sc; ty = (a.y + b.y) / 2 - r.top - cy * sc; apply(); } }
       else if (pts.size === 1 && last && sc > 1) { tx += e.clientX - last.x; ty += e.clientY - last.y; apply(); } last = { x: e.clientX, y: e.clientY }; });
     const up = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
     window.addEventListener('resize', apply);
