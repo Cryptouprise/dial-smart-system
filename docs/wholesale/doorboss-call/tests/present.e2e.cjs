@@ -129,6 +129,14 @@ async function relay(fromName, msg) { const to = fromName === 'rep' ? pages.home
     const h2 = await h2ctx.newPage(); await h2.goto(link); await h2.tap('#join'); await h2.waitForSelector('#live:not([hidden])'); await sleep(500);
     ok(/still see and hear your rep/.test(await h2.$eval('#note', e => e.textContent)), 'camera denied: they stay in, with a plain note');
     await h2.screenshot({ path: path.join(OUT, '28-after-home-phone-camera-denied.png') });
+    // ---------- End inside the call window asks once (v1.24, integrate) ----------
+    await cf.click('#end'); await sleep(300);
+    ok(await cf.isVisible('#endAsk') && /End the video call\?/.test(await cf.textContent('#endAsk')), 'call window End asks to confirm (same words as the DoorBoss dock)');
+    await rep.screenshot({ path: path.join(OUT, '30-after-rep-phone-end-confirm.png') });
+    await cf.click('#eaNo'); await sleep(200);
+    ok(!(await cf.isVisible('#endAsk')) && !/Call ended/.test(await cf.textContent('#stat')), 'Cancel keeps the call going');
+    await cf.click('#end'); await sleep(200); await cf.click('#eaYes'); await sleep(800);
+    ok(/Call ended/.test(await cf.textContent('#stat')), 'confirmed End ends the call');
     // ---------- an ended link ----------
     const h3 = await h2ctx.newPage(); await h3.goto(BASE + '/j/AAAAAAAAAAAA'); await sleep(200);
     ok(await h3.isVisible('#ended'), 'unknown / ended short link shows "This call link has ended"');
