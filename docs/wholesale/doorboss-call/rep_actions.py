@@ -351,8 +351,10 @@ def plan_exec(rep, P, lead, bearer):
     if t == "add_note":
         if cid:
             return {"how": "GHL contact note as you"}, (lambda: _ghl("POST", "/contacts/%s/notes" % cid, {"body": P["note"], **({"userId": rep["ghl_user_id"]} if rep.get("ghl_user_id") else {})}))
-        st = lead.get("status") or "unknocked"
-        if st in ("callback", "owner_offsite", "appointment", "unknocked", "do_not_knock"): st = {"unknocked": "not_home"}.get(st, st)
+        st = lead.get("status") or "unknocked"   # no CRM contact: a note knock that repeats the house's CURRENT status (and times), so the note never changes the house
+        if st in ("unknocked", "do_not_knock"):
+            def nope(): raise RA.AskError(400, "this house has no CRM record and no knock yet; add the note from the house card when you knock")
+            return {"how": "nothing (no CRM record, no knock yet)"}, nope
         return _knock(P, bearer, st, P["note"], (lead.get("callback_at") if st in ("callback", "owner_offsite") else None), (lead.get("appointment_at") if st == "appointment" else None))
     if t == "update_lead_fields":
         import post_call as PC
