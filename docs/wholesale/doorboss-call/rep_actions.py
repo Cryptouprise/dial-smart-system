@@ -214,7 +214,7 @@ def verify(token, rep, payload, now=None):
     with _lock:
         used = _used_load()
         for k in [k for k, v in used.items() if v < now]: used.pop(k, None)
-        if c["n"] in used: raise RA.AskError(409, "that action was already done")
+        if c["n"] in used: raise RA.AskError(409, "that approval was already used. If it did not go through, ask again for a fresh card")   # review (12/15): was "already done", which was wrong after a failed first try (the approval is burned before the send, so a retry of a refused send landed here)
         used[c["n"]] = float(c["e"]) + 60; _used_save(used)
     return c
 
