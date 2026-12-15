@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#0e1620"><title>Your video call · Elite Solar Recovery</title>
+<!-- 1.24 (12/15, Chase: "they basically send one text out and then they click it, and then all of a sudden you can see the person at the top and their screen is sharing...
+     the very first slide ... is interactive ... it changes what the customer sees live on the screen"). The HOMEOWNER page: one tap to join, the rep's video small at the top,
+     the presentation rendered natively on this device below (synced from the rep over the call's data channel), so it always fits a phone: the rep never shrinks a screen.
+     ?preview=1 = the same page inside the rep's call window as a live phone-frame preview (no call; state comes from the parent window). -->
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%}
+body{font-family:Barlow,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#0e1620;color:#15202b;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+button{font:inherit;cursor:pointer}
+/* ---------- before joining ---------- */
+#pre,#ended{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px 22px;color:#e8eef3;text-align:center;background:radial-gradient(120% 80% at 50% 0%,#1d3146 0%,#0e1620 70%)}
+.brand{font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:#f7a072;margin-bottom:18px}
+#pre h1,#ended h1{font-size:26px;line-height:1.2;margin:0 0 10px;max-width:420px}#pre p,#ended p{color:#b8c7d4;font-size:16px;line-height:1.45;margin:0 0 22px;max-width:400px}
+.go{background:#f05a1a;color:#fff;border:0;border-radius:16px;padding:18px 26px;font-size:20px;font-weight:800;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(240,90,26,.35)}
+.go:disabled{opacity:.6}.alt{background:none;border:0;color:#9fb3c4;text-decoration:underline;margin-top:16px;font-size:15px;padding:8px}
+.fine{font-size:12.5px;color:#7f93a5;margin-top:22px;max-width:360px;line-height:1.4}.err{color:#ffb38a;font-size:14px;margin-top:14px;max-width:360px}
+/* ---------- live: video on top, presentation below ---------- */
+#live{height:100%;display:flex;flex-direction:column}
+#top{position:relative;flex:0 0 auto;background:#05090d;width:100%;aspect-ratio:16/9;max-height:30vh;overflow:hidden}
+#top video{width:100%;height:100%;object-fit:cover;display:block;background:#05090d}
+#rvPh{position:absolute;inset:0;display:grid;place-items:center;color:#9fb3c4;font-weight:700;font-size:15px;text-align:center;padding:10px;background:linear-gradient(135deg,#132131,#0b131c)}
+#me{position:absolute!important;right:8px;bottom:8px;width:22%!important;height:auto!important;aspect-ratio:3/4;border:2px solid rgba(255,255,255,.85);border-radius:10px;object-fit:cover}
+#who{position:absolute;left:8px;top:8px;background:rgba(5,9,13,.6);color:#fff;font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:999px;backdrop-filter:blur(4px)}
+#ctl{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}#ctl button{width:40px;height:40px;border-radius:50%;border:0;background:rgba(5,9,13,.62);color:#fff;font-size:17px;display:grid;place-items:center}#ctl button.off{background:#b3261e}
+#note{background:#fff4ec;color:#8a3c0f;font-size:13.5px;padding:8px 12px;border-bottom:1px solid #f6d7c3}
+#stage{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;background:#f4f6f9;position:relative}
+.waitS{min-height:100%;display:grid;place-items:center;text-align:center;color:#5a6773;padding:30px;font-size:16px}
+/* deck slide */
+#sImg{padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px}#sImg img{width:100%;max-width:1100px;height:auto;border-radius:12px;box-shadow:0 6px 24px rgba(16,32,48,.16);background:#fff}
+.pg{font-size:12px;color:#7a8794;font-weight:700;letter-spacing:.06em}
+/* screen-share fallback: fit to width, pinch to zoom */
+#sScr{height:100%;display:flex;flex-direction:column}#zoom{flex:1;overflow:hidden;position:relative;touch-action:none;background:#0b131c;display:flex;align-items:flex-start;justify-content:center}
+#sv{width:100%;height:auto;transform-origin:0 0;display:block}#zoomHint{font-size:12px;color:#5a6773;text-align:center;padding:6px}
+/* ---------- the "Your numbers" slide ---------- */
+#sNum{padding:14px 14px 26px;max-width:720px;margin:0 auto}
+.hi{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#f05a1a;margin:4px 2px 2px}
+.h2{font-size:22px;font-weight:800;color:#0e1620;margin:0 2px 12px;line-height:1.2}
+.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 2px 14px rgba(16,32,48,.08);margin-bottom:12px;position:relative;transition:box-shadow .3s,transform .3s}
+.lbl{font-size:13px;color:#5a6773;font-weight:700;letter-spacing:.02em}
+.big{font-size:44px;font-weight:800;color:#0e1620;line-height:1.05;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:4px 0 2px}.big small{font-size:18px;color:#5a6773;font-weight:700}
+.big.warn{color:#d9480f}
+.split{display:flex;height:16px;border-radius:999px;overflow:hidden;background:#e8edf2;margin:10px 0 8px}.split span{display:block;height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.sol{background:linear-gradient(90deg,#f05a1a,#ff8a3d)}.ele{background:linear-gradient(90deg,#2f7fd6,#5aa8f0)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:#33414e}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.two .card{margin:0}
+.mid{font-size:30px;font-weight:800;color:#0e1620;font-variant-numeric:tabular-nums;margin-top:4px}.mid small{font-size:14px;color:#5a6773}
+.bars{display:flex;align-items:flex-end;gap:18px;height:120px;margin-top:10px;padding:0 6px}.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bar b{font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:4px}.bar span{width:100%;max-width:90px;border-radius:10px 10px 4px 4px;transition:height .6s cubic-bezier(.2,.8,.2,1);min-height:4px}.bar em{font-style:normal;font-size:12.5px;color:#5a6773;margin-top:6px;text-align:center}
+.told{background:#c7d3de}.now{background:linear-gradient(180deg,#ff8a3d,#d9480f)}
+.gap{margin-top:12px;background:#fff1e8;color:#9a3a0b;border-radius:12px;padding:10px 12px;font-weight:700;font-size:15px}
+.prog{height:20px;border-radius:999px;background:#ffe2d1;overflow:hidden;margin:12px 0 6px}.prog span{display:block;height:100%;background:linear-gradient(90deg,#2bb28a,#5be3c0);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.pl{display:flex;justify-content:space-between;font-size:13.5px;color:#33414e;font-variant-numeric:tabular-nums}.pl b{color:#0e1620}
+.sub{font-size:15px;color:#33414e;margin-top:8px;font-weight:600}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}.chip{background:#fff;border-radius:999px;padding:7px 12px;font-size:13.5px;color:#33414e;box-shadow:0 1px 6px rgba(16,32,48,.07)}.chip b{color:#0e1620}
+.add{display:inline-block;margin-top:6px;color:#2f7fd6;font-weight:700;font-size:14px;background:#eef5fd;border:0;border-radius:999px;padding:6px 12px}
+.empty{color:#9aa7b3;font-size:28px;font-weight:800}
+.ask{box-shadow:0 0 0 3px #f05a1a,0 8px 26px rgba(240,90,26,.25)!important;transform:scale(1.01)}
+#askBar{position:sticky;top:0;z-index:2;background:#0e1620;color:#fff;padding:10px 14px;font-weight:700;font-size:16px;display:flex;gap:10px;align-items:center}#askBar::before{content:"?";display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#f05a1a;flex:0 0 auto}
+.disc{font-size:12px;color:#7a8794;line-height:1.4;margin-top:6px;padding:0 2px}
+/* answer sheet (the homeowner can type a number themselves) */
+#sheet{position:fixed;inset:auto 0 0 0;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);padding:18px 18px calc(18px + env(safe-area-inset-bottom));z-index:9}
+#sheet h3{margin:0 0 10px;font-size:18px;color:#0e1620}#sheet input{width:100%;font:inherit;font-size:24px;padding:12px 14px;border-radius:12px;border:2px solid #cfd8e1;margin-bottom:12px}#sheet .row{display:flex;gap:10px}#sheet .row button{flex:1;padding:14px;border-radius:12px;border:0;font-weight:800;font-size:17px}
+/* phone in landscape: video left, slides right */
+@media (orientation:landscape) and (max-height:520px){#live{flex-direction:row}#top{width:34%;height:100%;max-height:none;aspect-ratio:auto}#stage{height:100%}}
+/* a computer viewer: a roomier video band */
+@media (min-width:900px) and (min-height:600px){#top{max-height:34vh}}
+body.preview #pre,body.preview #ended{display:none!important}
+</style></head><body>
+<div id="pre">
+  <div class="brand">Elite Solar Recovery</div>
+  <h1>Your video call is ready</h1>
+  <p>Tap below to join. You will see your rep at the top and your numbers right on this screen. Nothing to install.</p>
+  <button class="go" id="join">Join the call</button>
+  <button class="alt" id="joinNoCam">Join without my camera</button>
+  <div class="err" id="preErr" hidden></div>
+  <div class="fine">Your phone may ask to use the camera and microphone. You can say no to the camera and still see and hear your rep.</div>
+</div>
+<div id="ended" hidden><div class="brand">Elite Solar Recovery</div><h1 id="endH">This call has ended</h1><p id="endP">Thanks for your time. If you need to talk again, ask your rep to send a new link.</p></div>
+<div id="live" hidden>
+  <section id="top"><video id="rv" autoplay playsinline muted></video><div id="rvPh">Connecting to your rep…</div><video id="me" autoplay playsinline muted hidden></video><div id="who" hidden></div>
+    <div id="ctl"><button id="bMic" aria-label="Mute my microphone" title="Microphone">🎤</button><button id="bCam" aria-label="Turn my camera off" title="Camera">📷</button></div></section>
+  <div id="note" hidden></div>
+  <section id="stage">
+    <div id="sOff" class="waitS"><div><b style="color:#0e1620;font-size:18px">You're in.</b><br>Your rep will show you something here in a moment.</div></div>
+    <div id="sNum" hidden></div>
+    <div id="sImg" hidden><img id="slideImg" alt="Presentation slide"><div class="pg" id="pg"></div><div class="pg" id="sideHint" hidden style="font-weight:600;letter-spacing:0">Turn your phone sideways for a bigger view</div></div>
+    <div id="sScr" hidden><div id="zoom"><video id="sv" autoplay playsinline muted></video><div id="scrWait" class="waitS" style="position:absolute;inset:0;color:#cbd6df">Your rep is starting to share their screen…</div></div><div id="zoomHint">Pinch to zoom · double-tap to reset</div></div>
+  </section>
+</div>
+<div id="sheet" hidden><h3 id="shQ"></h3><input id="shIn" inputmode="decimal" autocomplete="off"><div class="row"><button id="shNo" style="background:#e8edf2;color:#33414e">Cancel</button><button id="shGo" style="background:#f05a1a;color:#fff">Show it</button></div></div>
+<audio id="ra" autoplay></audio>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
+  const DECK_N = 9;
+  /* the rep's numbers: same keys as the intake fact map (call.html LABEL / VideoCallButton FIELD) + utility_bill (asked on the call only) */
+  const ASK = { monthly_payment: "What's your monthly solar payment?", utility_bill: "What's your electric bill each month now?", promised_monthly: 'What were you told you would pay each month?', loan_balance: "What's left on the loan?", interest_rate: "What's the interest rate?", loan_term_years: 'How many years is the loan?', year_installed: 'What year was it installed?', installer: 'Who installed it?' };
+  const NUMK = { monthly_payment: [0, 20000], utility_bill: [0, 5000], promised_monthly: [0, 20000], loan_balance: [0, 5e6], interest_rate: [0, 40], loan_term_years: [0, 40], year_installed: [1990, 2035] };
+  const S = { st: { mode: 'off', i: 0, n: {} }, call: null, joined: false, repVid: false, scr: false, mic: true, cam: true, rep: '', ended: false };
+
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const num = v => { if (v === null || v === undefined || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^0-9.]/g, '')); return isFinite(n) ? n : null; };
+  const money = v => '$' + Math.round(v).toLocaleString('en-US');
+  /* clean what came over the wire: numbers in range, a short installer name */
+  function cleanN(n) {
+    const o = {}; n = n && typeof n === 'object' ? n : {};
+    for (const k of Object.keys(NUMK)) { const v = num(n[k]); if (v !== null && v >= NUMK[k][0] && v <= NUMK[k][1]) o[k] = v; }
+    if (typeof n.installer === 'string' && n.installer.trim()) o.installer = n.installer.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40);
+    return o;
+  }
+
+  /* ---------- the math (estimates from what they told us; no promises) ---------- */
+  function figures(n) {
+    const f = {}, now = new Date(), pay = n.monthly_payment, bill = n.utility_bill;
+    if (pay != null || bill != null) f.monthly = (pay || 0) + (bill || 0);
+    if (n.year_installed) f.monthsPaid = Math.max(0, (now.getFullYear() - n.year_installed) * 12 + now.getMonth());
+    if (f.monthsPaid != null && n.loan_term_years) f.monthsPaid = Math.min(f.monthsPaid, n.loan_term_years * 12);
+    if (n.loan_balance && pay) {
+      const r = (n.interest_rate || 0) / 1200;
+      if (r === 0) f.left = n.loan_balance / pay;
+      else if (pay <= n.loan_balance * r) f.never = true;
+      else f.left = -Math.log(1 - r * n.loan_balance / pay) / Math.log(1 + r);
+    } else if (n.loan_term_years && f.monthsPaid != null) f.left = Math.max(0, n.loan_term_years * 12 - f.monthsPaid);
+    if (f.left != null) { f.left = Math.ceil(f.left); if (pay) f.still = f.left * pay; f.untilYear = now.getFullYear() + Math.floor((now.getMonth() + f.left) / 12); }
+    if (pay && f.monthsPaid != null) f.paid = f.monthsPaid * pay;
+    if (n.promised_monthly && pay) f.gap = (pay + (bill || 0)) - n.promised_monthly;
+    return f;
+  }
+  /* numbers count up/down to their new value so a change on the rep's side is visible */
+  function animate(root) {
+    root.querySelectorAll('[data-to]').forEach(el => {
+      const to = +el.dataset.to, key = el.dataset.key, from = (S.prev && S.prev[key] != null) ? S.prev[key] : to; S.next[key] = to;
+      if (from === to || PREVIEW && !S.animPreview) { el.textContent = money(to); return; }
+      const t0 = performance.now(), d = 550; const step = t => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = money(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); }; el.textContent = money(from); requestAnimationFrame(step);
+    });
+  }
+  const val = (key, v, cls) => v == null ? '' : '<span class="' + (cls || '') + '" data-key="' + key + '" data-to="' + Math.round(v) + '">' + money(v) + '</span>';
+  const addBtn = k => PREVIEW ? '<div class="add" style="background:#f2f4f7;color:#9aa7b3">Not asked yet</div>' : '<button class="add" data-ans="' + k + '">Tap to fill in</button>';
+  function numbersHtml(st) {
+    const n = st.n, f = figures(n), first = String(st.first || '').split(' ')[0];
+    const askK = st.asked && ASK[st.asked] ? st.asked : '', A = k => (askK === k ? ' ask' : '');
+    let h = askK ? '<div id="askBar">' + esc(ASK[askK]) + '</div>' : '';
+    h += '<div class="hi">' + (first ? 'Hi ' + esc(first) : 'Your numbers') + '</div><div class="h2">Your solar, in plain numbers</div>';
+    // 1. what power costs them each month
+    const sw = f.monthly ? Math.round(100 * (n.monthly_payment || 0) / f.monthly) : 0;
+    h += '<div class="card' + A('monthly_payment') + A('utility_bill') + '"><div class="lbl">Every month you pay for power</div>' +
+      (f.monthly != null ? '<div class="big">' + val('monthly', f.monthly) + '<small> /mo</small></div><div class="split"><span class="sol" style="width:' + sw + '%"></span><span class="ele" style="width:' + (f.monthly ? 100 - sw : 0) + '%"></span></div>' +
+        '<div class="leg"><span><i class="sol"></i>Solar ' + (n.monthly_payment != null ? money(n.monthly_payment) : '—') + '</span><span><i class="ele"></i>Electric bill ' + (n.utility_bill != null ? money(n.utility_bill) : '—') + '</span></div>' +
+        (n.monthly_payment == null ? addBtn('monthly_payment') : n.utility_bill == null ? addBtn('utility_bill') : '')
+        : '<div class="big empty">$ —</div>' + addBtn('monthly_payment')) + '</div>';
+    // 2. told vs now
+    if (n.promised_monthly != null || n.monthly_payment != null) {
+      const nowV = (n.monthly_payment || 0) + (n.utility_bill || 0), told = n.promised_monthly, mx = Math.max(nowV, told || 0, 1);
+      h += '<div class="card' + A('promised_monthly') + '"><div class="lbl">What you were told vs. what you pay</div><div class="bars">' +
+        '<div class="bar"><b>' + (told != null ? money(told) : '?') + '</b><span class="told" style="height:' + (told != null ? Math.max(4, Math.round(100 * told / mx)) : 4) + '%"></span><em>You were told</em></div>' +
+        '<div class="bar"><b>' + money(nowV) + '</b><span class="now" style="height:' + Math.max(4, Math.round(100 * nowV / mx)) + '%"></span><em>You pay now</em></div></div>' +
+        (f.gap != null && f.gap > 0 ? '<div class="gap">That is ' + val('gap', f.gap) + ' more every month than you were told.</div>' : '') +
+        (told == null ? addBtn('promised_monthly') : '') + '</div>';
+    }
+    // 3. the loan: paid vs still to pay
+    const lt = f.still != null || f.paid != null || f.never;
+    h += '<div class="card' + A('loan_balance') + A('interest_rate') + A('loan_term_years') + A('year_installed') + '"><div class="lbl">Still left to pay on your solar</div>';
+    if (f.never) h += '<div class="big warn" style="font-size:30px">Your payment barely covers the interest</div><div class="sub">At this rate the balance hardly goes down.</div>';
+    else if (f.still != null) {
+      const tot = (f.paid || 0) + f.still, pp = tot ? Math.round(100 * (f.paid || 0) / tot) : 0;
+      h += '<div class="big warn">' + val('still', f.still) + '</div>' + (f.paid != null ? '<div class="prog"><span style="width:' + pp + '%"></span></div><div class="pl"><span>Paid so far <b>' + money(f.paid) + '</b></span><span>Still to go <b>' + money(f.still) + '</b></span></div>' : '') +
+        '<div class="sub">' + f.left + ' more payments · about ' + (f.left / 12).toFixed(f.left < 120 ? 1 : 0) + ' years · until ' + f.untilYear + '</div>';
+    } else h += '<div class="big empty">$ —</div><div class="sub" style="color:#7a8794">Add the loan balance or the loan length to see this.</div>' + addBtn(n.loan_balance == null ? 'loan_balance' : 'loan_term_years');
+    if (lt && n.loan_balance != null) h += '<div class="pl" style="margin-top:6px"><span>Balance today</span><b>' + money(n.loan_balance) + '</b></div>';
+    h += '</div>';
+    // 4. facts
+    const chips = [];
+    if (n.installer) chips.push('Installer <b>' + esc(n.installer) + '</b>');
+    if (n.interest_rate != null) chips.push('Rate <b>' + n.interest_rate + '%</b>');
+    if (n.loan_term_years != null) chips.push('<b>' + n.loan_term_years + '-year</b> loan');
+    if (n.year_installed != null) chips.push('Installed <b>' + n.year_installed + '</b>');
+    if (chips.length) h += '<div class="facts">' + chips.map(c => '<span class="chip">' + c + '</span>').join('') + '</div>';
+    h += '<div class="disc">These are estimates from the numbers you shared on this call. They are not a quote, an offer, or legal or financial advice.</div>';
+    return h;
+  }
+
+  /* ---------- paint ---------- */
+  function paint() {
+    const live = PREVIEW || S.joined;
+    $('pre').hidden = live || S.ended; $('ended').hidden = !S.ended || PREVIEW; $('live').hidden = !live || (S.ended && !PREVIEW);
+    if (!live) return;
+    $('rvPh').hidden = S.repVid; $('rvPh').textContent = PREVIEW ? 'Your video (the homeowner sees you here)' : S.rep ? 'Waiting for ' + S.rep + '’s video…' : 'Connecting to your rep…';
+    $('who').hidden = !S.rep && !PREVIEW; $('who').textContent = PREVIEW ? 'You · Elite Solar Recovery' : (S.rep || 'Your rep') + ' · Elite Solar Recovery';
+    $('ctl').hidden = PREVIEW; $('bMic').className = S.mic ? '' : 'off'; $('bCam').className = S.cam ? '' : 'off';
+    const st = S.st, mode = st.mode === 'native' || st.mode === 'screen' ? st.mode : 'off', i = Math.max(0, Math.min(DECK_N, st.i | 0));
+    $('sOff').hidden = mode !== 'off'; $('sNum').hidden = !(mode === 'native' && i === 0); $('sImg').hidden = !(mode === 'native' && i > 0); $('sScr').hidden = mode !== 'screen';
+    if (mode === 'native' && i === 0) {
+      S.next = {}; const el = $('sNum'), keepTop = el.scrollTop; el.innerHTML = numbersHtml(st); animate(el); S.prev = S.next;
+      const a = el.querySelector('.ask'); if (a && st.asked !== S.lastAsked) { try { a.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} } S.lastAsked = st.asked;
+    }
+    if (mode === 'native' && i > 0) { const src = '/deck/' + (st.lang === 'es' ? 'es' : 'en') + '/' + String(i).padStart(2, '0') + '.jpg'; if ($('slideImg').getAttribute('src') !== src) $('slideImg').src = src; $('pg').textContent = 'Slide ' + i + ' of ' + DECK_N; $('sideHint').hidden = PREVIEW || !(window.innerWidth < 600 && window.innerHeight > window.innerWidth); }
+    $('scrWait').hidden = S.scr; if (PREVIEW) $('scrWait').textContent = 'They see the window you share here, fit to their screen width (they can pinch to zoom).';
+  }
+  function setState(st) {
+    if (!st || typeof st !== 'object') return;
+    const prevI = S.st.i, prevMode = S.st.mode;
+    S.st = { mode: String(st.mode || 'off'), i: st.i | 0, n: cleanN(st.n), first: String(st.first || '').replace(/[<>]/g, '').slice(0, 40), lang: st.lang === 'es' ? 'es' : 'en', asked: ASK[st.asked] ? st.asked : '' };
+    if (prevI !== S.st.i || prevMode !== S.st.mode) { try { $('stage').scrollTop = 0; } catch (e) {} }
+    paint();
+  }
+
+  /* ---------- the homeowner answers a question themselves ---------- */
+  let shK = '';
+  document.addEventListener('click', e => { const b = e.target.closest('[data-ans]'); if (!b || PREVIEW) return; shK = b.dataset.ans; $('shQ').textContent = ASK[shK] || ''; $('shIn').value = ''; $('shIn').inputMode = shK === 'installer' ? 'text' : 'decimal'; $('sheet').hidden = false; setTimeout(() => $('shIn').focus(), 50); });
+  $('shNo').onclick = () => { $('sheet').hidden = true; };
+  $('shGo').onclick = () => {
+    const raw = $('shIn').value.trim(); if (!raw) return; const n = {}; n[shK] = shK === 'installer' ? raw : num(raw); const c = cleanN(n);
+    if (!(shK in c)) { $('shIn').style.borderColor = '#d9480f'; return; }
+    $('sheet').hidden = true; $('shIn').style.borderColor = ''; S.st.n[shK] = c[shK]; paint(); send({ t: 'ans', k: shK, v: c[shK] });   // shows here at once; the rep's side gets it and keeps it
+  };
+  $('shIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('shGo').click(); });
+
+  /* ---------- pinch to zoom the shared screen (fallback mode) ---------- */
+  (function zoom() {
+    const box = $('zoom'), v = $('sv'), pts = new Map(); let sc = 1, tx = 0, ty = 0, d0 = 0, s0 = 1, last = null, lastTap = 0, cx = 0, cy = 0;
+    const apply = () => { const maxX = box.clientWidth * (sc - 1), maxY = Math.max(0, v.clientHeight * sc - box.clientHeight); tx = Math.min(0, Math.max(-maxX, tx)); ty = Math.min(0, Math.max(-maxY, ty)); v.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')'; };
+    box.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()], r = box.getBoundingClientRect(); d0 = Math.hypot(a.x - b.x, a.y - b.y); s0 = sc; cx = ((a.x + b.x) / 2 - r.left - tx) / sc; cy = ((a.y + b.y) / 2 - r.top - ty) / sc; }   // the point between the fingers stays under the fingers last = { x: e.clientX, y: e.clientY };
+      const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { sc = sc > 1 ? 1 : 2.5; tx = sc > 1 ? -(e.clientX - box.getBoundingClientRect().left) * 1.5 : 0; ty = 0; apply(); } lastTap = now; });
+    box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d0) { const r = box.getBoundingClientRect(); sc = Math.min(4, Math.max(1, s0 * d / d0)); tx = (a.x + b.x) / 2 - r.left - cx * sc; ty = (a.y + b.y) / 2 - r.top - cy * sc; apply(); } }
+      else if (pts.size === 1 && last && sc > 1) { tx += e.clientX - last.x; ty += e.clientY - last.y; apply(); } last = { x: e.clientX, y: e.clientY }; });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    window.addEventListener('resize', apply);
+  })();
+
+  /* ---------- this device, told to the rep (so they know it is a phone and see exactly this) ---------- */
+  function device() {
+    const w = Math.round(window.innerWidth), h = Math.round(window.innerHeight), touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window, small = Math.min(w, h);
+    return { t: 'dev', w, h, o: w > h ? 'landscape' : 'portrait', touch, kind: touch && small < 600 ? 'phone' : touch && small < 1100 ? 'tablet' : 'computer', dpr: Math.round((window.devicePixelRatio || 1) * 10) / 10 };
+  }
+  function send(m) { if (!S.call || !S.joined) return; try { S.call.sendAppMessage(Object.assign({ dbp: 1 }, m), '*'); } catch (e) {} }
+  let devT = null; const sendDev = () => { clearTimeout(devT); devT = setTimeout(() => send(device()), 250); };
+  window.addEventListener('resize', sendDev); window.addEventListener('orientationchange', sendDev);
+
+  if (PREVIEW) {   // inside the rep's call window: the parent sends the same state the homeowner gets
+    S.animPreview = true;
+    window.addEventListener('message', e => { if (e.origin !== location.origin || e.source !== window.parent) return; const m = e.data || {}; if (m.dbpPreview === 1) { S.st.scrPreview = false; setState(m.st); } });
+    paint(); try { window.parent.postMessage({ dbpPreviewReady: 1 }, location.origin); } catch (e) {}
+    return;
+  }
+
+  /* ---------- the call (homeowner) ---------- */
+  function readPass() {
+    let h = location.hash.slice(1), p = new URLSearchParams(h), u = p.get('u') || '', t = p.get('t') || '';
+    if (u && t) { try { sessionStorage.setItem('esr.join', JSON.stringify({ u, t })); history.replaceState(null, '', location.pathname); } catch (e) {} }   // the pass leaves the address bar (screenshots, sharing) but survives a reload
+    else { try { const j = JSON.parse(sessionStorage.getItem('esr.join') || 'null'); if (j) { u = j.u; t = j.t; } } catch (e) {} }
+    return /^https:\/\/[a-z0-9-]+\.daily\.co\/db-[0-9a-f]{10}$/.test(u) && /^[A-Za-z0-9._-]{20,4096}$/.test(t) ? { u, t } : null;
+  }
+  const PASS = readPass();
+  function ended(h, p) { S.ended = true; S.joined = false; if (h) $('endH').textContent = h; if (p) $('endP').textContent = p; paint(); }
+  if (!PASS) { ended('This call link has ended', 'Ask your rep to send you a new link.'); return; }
+  const isScreen = (p, t) => { const sv = p && p.tracks && p.tracks.screenVideo; return !!sv && (sv.persistentTrack === t || sv.track === t); };
+  function note(msg) { $('note').hidden = !msg; $('note').textContent = msg || ''; }
+  async function join(noCam) {
+    $('join').disabled = true; $('joinNoCam').disabled = true; $('preErr').hidden = true; $('join').textContent = 'Joining…';
+    try {
+      for (let k = 0; k < 50 && !window.Daily; k++) await new Promise(r => setTimeout(r, 100));   // a fast tap can beat the library on a slow phone
+      if (!window.Daily) throw new Error('The video tool did not load. Check your connection and tap again.');
+      const call = window.Daily.createCallObject({ subscribeToTracksAutomatically: true }); S.call = call;
+      const on = (n, f) => { try { call.on(n, e => { try { f(e || {}); } catch (x) { console.warn(n, x); } }); } catch (x) {} };
+      on('track-started', e => {
+        const p = e.participant, t = e.track; if (!t || !p) return;
+        if (p.local) { if (t.kind === 'video' && !isScreen(p, t)) { $('me').srcObject = new MediaStream([t]); $('me').hidden = false; $('me').play().catch(() => {}); } return; }
+        if (t.kind === 'audio') { if (p.tracks && p.tracks.screenAudio && p.tracks.screenAudio.persistentTrack === t) return; $('ra').srcObject = new MediaStream([t]); $('ra').play().catch(() => note('Tap anywhere to hear your rep.')); }
+        else if (isScreen(p, t)) { $('sv').srcObject = new MediaStream([t]); $('sv').play().catch(() => {}); S.scr = true; paint(); }
+        else { $('rv').srcObject = new MediaStream([t]); $('rv').play().catch(() => {}); S.repVid = true; paint(); }
+        if (p.user_name && !S.rep) { S.rep = String(p.user_name).split(' ')[0].slice(0, 30); paint(); }
+      });
+      on('track-stopped', e => { const p = e.participant, t = e.track; if (!p || p.local || !t) return; if (isScreen(p, t)) { S.scr = false; } else if (t.kind === 'video') S.repVid = false; paint(); });
+      on('participant-joined', e => { const p = e.participant; if (p && !p.local) { S.rep = String(p.user_name || '').split(' ')[0].slice(0, 30); send({ t: 'hello' }); send(device()); paint(); } });
+      on('participant-left', e => { const p = e.participant; if (p && !p.local) { S.repVid = false; S.scr = false; S.st = { mode: 'off', i: 0, n: S.st.n }; paint(); $('rvPh').textContent = 'Your rep stepped away. Stay here, they can come right back.'; } });
+      on('app-message', e => { const m = e.data || {}; if (m.dbp !== 1) return; if (m.t === 'pres') setState(m); else if (m.t === 'whoareyou') send(device()); });
+      on('camera-error', () => { S.cam = false; paint(); note('Camera or microphone is off. That is OK: you can still see and hear your rep. To talk, allow the microphone in your browser, or stay on the phone with them.'); });
+      on('left-meeting', () => ended());
+      on('ejected', () => ended());
+      on('error', e => { const m = String((e && (e.errorMsg || e.error)) || ''); if (/exp|eject|not.?allowed|no room|does not exist/i.test(m)) ended(); else note('The call hit a problem. If it freezes, reload this page.'); });
+      await call.join({ url: PASS.u, token: PASS.t, userName: 'Homeowner', startVideoOff: !!noCam });
+      S.joined = true; S.cam = !noCam; paint(); send({ t: 'hello' }); send(device());
+      try { const ps = call.participants(); for (const k in ps) { if (k !== 'local' && ps[k] && ps[k].user_name) S.rep = String(ps[k].user_name).split(' ')[0].slice(0, 30); } } catch (e) {} paint();
+    } catch (e) {
+      try { S.call && S.call.destroy && S.call.destroy(); } catch (x) {} S.call = null;
+      const m = String((e && (e.errorMsg || e.message)) || e || '');
+      if (/exp|not.?allowed|does not exist|no room|token/i.test(m)) { ended('This call link has ended', 'Ask your rep to send you a new link.'); return; }
+      $('preErr').hidden = false; $('preErr').textContent = 'Could not join: ' + m.slice(0, 120); $('join').disabled = false; $('joinNoCam').disabled = false; $('join').textContent = 'Try again';
+    }
+  }
+  $('join').onclick = () => join(false); $('joinNoCam').onclick = () => join(true);
+  $('bMic').onclick = () => { S.mic = !S.mic; try { S.call.setLocalAudio(S.mic); } catch (e) {} paint(); };
+  $('bCam').onclick = () => { S.cam = !S.cam; try { S.call.setLocalVideo(S.cam); } catch (e) {} $('me').hidden = !S.cam; paint(); };
+  document.addEventListener('click', () => { const a = $('ra'); if (a.srcObject && a.paused) a.play().then(() => note(''), () => {}); }, { capture: true });
+  window.addEventListener('pagehide', () => { try { S.call && S.call.leave(); } catch (e) {} });
+  paint();
+})();
+</script>
+<script>if (new URLSearchParams(location.search).get('preview') !== '1') { const d = document.createElement('script'); d.src = '/vendor/daily-js-0.93.0.js'; document.body.appendChild(d); }   /* the rep's live preview never needs the video library */</script>
+</body></html>
