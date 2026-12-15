@@ -253,7 +253,7 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
   function wirePresent(on) {
     on('app-message', e => {
       const m = e.data || {}; if (m.dbp !== 1) return;
-      if (m.t === 'dev') { const w = +m.w | 0, h = +m.h | 0; if (w < 200 || h < 200 || w > 4000 || h > 4000) return; S.dev = { w, h, o: m.o === 'landscape' ? 'landscape' : 'portrait', kind: ['phone', 'tablet', 'computer'].indexOf(m.kind) >= 0 ? m.kind : 'phone' }; presDevice(); }
+      if (m.t === 'dev') { const w = +m.w | 0, h = +m.h | 0; if (w < 200 || h < 200 || w > 4000 || h > 4000) return; S.dev = { w, h, o: m.o === 'landscape' ? 'landscape' : 'portrait', kind: ['phone', 'tablet', 'computer'].indexOf(m.kind) >= 0 ? m.kind : 'phone' }; if (!$('presD').open) $('presD').open = true; presDevice(); }   // they are on our viewer (e.g. after a Rejoin): the Present panel opens
       else if (m.t === 'hello') presSend(true);
       else if (m.t === 'ans') {   // the homeowner typed a number on their own screen
         const k = String(m.k || ''), f = PFIELDS.find(x => x[0] === k); if (!f) return; const v = f[2] === 'txt' ? ptxt(m.v) : pnum(k, m.v); if (v === null || v === '') return;
