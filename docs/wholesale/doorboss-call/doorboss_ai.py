@@ -273,6 +273,11 @@ class H(BaseHTTPRequestHandler):
             if path == "/ask":
                 if limited("ask", rep["id"], 20, 60): return 429, {"error": "slow down a little"}
                 return 200, RA.ask(rep, body)
+            if path in ("/ask/confirm", "/ask/propose"):   # v95 (12/15): assistant actions - Approve tap / Edit (rep_actions.py; dry-run unless DOORBOSS_ASSIST_ACTIONS=live)
+                import rep_actions as RX
+                if limited("ask-act", rep["id"], 20, 60): return 429, {"error": "slow down a little"}
+                if path == "/ask/propose": return 200, RX.propose(rep, str(body.get("tool") or ""), body.get("args"))
+                return 200, RX.confirm(rep, body, self.headers.get("Authorization", "").replace("Bearer ", "", 1).strip())
             if limited("area", rep["id"], 90, 60): return 429, {"error": "slow down a little"}   # the loader/perf cards poll every 60 s
             import area_loader as AL, perf_layer as PL, metering as MT, export_audit as XA
             if path.startswith("/audit/"): body["_ip"] = self.ip()
@@ -342,7 +347,7 @@ class H(BaseHTTPRequestHandler):
             if n < 0 or n > MAX_BODY: self.close_connection = True; code, out = (413 if n > MAX_BODY else 400), {"error": "bad size"}
             else:
                 raw = self.rfile.read(n) if n else b""          # read the body even when we are about to refuse: an unread body would corrupt the next request on this connection
-                if path == "/ask" or path.startswith("/area/") or path.startswith("/perf/") or path.startswith("/billing/") or path.startswith("/audit/") or path.startswith("/recordings/"):   # rep assistant + area loader + performance layer: the user's DoorBoss sign-in (checked by the portal), not the managers' call code
+                if path in ("/ask", "/ask/confirm", "/ask/propose") or path.startswith("/area/") or path.startswith("/perf/") or path.startswith("/billing/") or path.startswith("/audit/") or path.startswith("/recordings/"):   # rep assistant + area loader + performance layer: the user's DoorBoss sign-in (checked by the portal), not the managers' call code
                     code, out = self.ask(raw, path); self.send(code, out); log("POST %s %d %dms" % (path, code, (time.time() - t0) * 1000)); return
                 a = self.authed()
                 if a != 200: code, out = a, {"error": "not allowed" if a == 401 else "sign in to DoorBoss to start a video call" if a == 403 else "too many wrong codes, wait 10 minutes"}
