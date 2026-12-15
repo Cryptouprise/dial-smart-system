@@ -301,10 +301,11 @@ def build(rep, tool, args, store=None):
 
 def propose(rep, tool, args, store=None):
     """a write the model (or the Edit button) asked for -> {token, payload, card}. Nothing is changed."""
+    args = args if isinstance(args, dict) else {}; tool = str(tool or "")[:40]; lid = str(args.get("lead_id") or "")
     try:
         P, card = build(rep, tool, args, store)
     except RA.AskError as e:
-        audit(rep, tool, str((args or {}).get("lead_id") or "")[:40] if valid_lead_id(str((args or {}).get("lead_id") or "")) else "", "refused", {"code": e.code}); raise
+        audit(rep, tool, lid if valid_lead_id(lid) else "", "refused", {"code": e.code}); raise
     audit(rep, tool, P["lead_id"], "proposed")
     return {"token": mint(rep, P), "payload": P, "card": card, "expires_in": TOKEN_TTL}
 

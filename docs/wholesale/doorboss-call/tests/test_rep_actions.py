@@ -214,6 +214,9 @@ class Tokens(unittest.TestCase):
         with self.assertRaises(RA.AskError): RX.propose(ALICE, "move_stage", {"lead_id": L_A, "stage": "Paid in full"})
         with self.assertRaises(RA.AskError): RX.propose(ALICE, "update_lead_fields", {"lead_id": L_A, "owner_name": "Hacker"})
         self.assertEqual(RX.resolve_stage("appointment set")[0], "Appointment Booked")
+        with self.assertRaises(RA.AskError): RX.propose(ALICE, "add_note", ["not", "a", "dict"])
+        with self.assertRaises(RA.AskError): RX.propose(ALICE, "rm -rf" * 20, {"lead_id": L_A})
+        self.assertLessEqual(len(RX.AUDIT_TAIL[-1]["tool"]), 40)
         mgr_e = RX.propose(OWNER, "add_note", {"lead_id": L_E, "note": "owner can see every company"})
         self.assertEqual(mgr_e["payload"]["lead_id"], L_E)
     def test_audit_has_no_pii(self):
