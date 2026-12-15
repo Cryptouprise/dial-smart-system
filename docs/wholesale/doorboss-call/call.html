@@ -15,6 +15,15 @@ button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid #2c4156;ba
 .sug{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px;border:1px solid #2c4156;border-radius:10px;margin-bottom:6px;background:#0b141d}.sug small{display:block;color:#9fb3c4}
 .msg{padding:8px 10px;border-radius:8px;background:#3a2414;color:#ffd2b3;margin:8px 0;font-size:14px}.ok{color:#5be3c0;font-weight:700}.dim{color:#9fb3c4;font-size:13px}
 #gate{max-width:480px;margin:40px auto}
+/* v1.24 (12/15) PRESENT: the presentation is rendered on the homeowner's own screen (join.html), driven from here */
+#presD{border:1px solid #2c4156;border-radius:12px;background:#0b141d;margin:10px 0;padding:0 12px}#presD>summary{cursor:pointer;list-style:none;padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#presD>summary::-webkit-details-marker{display:none}#presD>summary b{font-size:15px}#presD>summary b::before{content:"▸ ";color:#f05a1a}#presD[open]>summary b::before{content:"▾ "}
+#devLine{font-size:13px;color:#9fb3c4}#devLine.on{color:#5be3c0;font-weight:700}
+.seg{display:inline-flex;border:1px solid #2c4156;border-radius:10px;overflow:hidden}.seg button{border:0;border-radius:0;background:#122130;padding:8px 12px;min-height:40px}.seg button.on{background:#f05a1a;color:#fff;font-weight:700}
+.pgrid{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:start;padding-bottom:12px}@media(max-width:640px){.pgrid{grid-template-columns:1fr}}
+.slidebar{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.slidebar button{padding:6px 9px;min-width:36px;min-height:36px;font-size:13px}.slidebar button.on{background:#f05a1a;border-color:#f05a1a;color:#fff;font-weight:700}
+.nf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.nf label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#9fb3c4;font-weight:700}.nf input{font-size:16px;width:100%}.nf input.ho{border-color:#5be3c0}
+.pphone{display:flex;flex-direction:column;align-items:center;gap:6px}.pframe{border:7px solid #2a3a4c;border-radius:26px;overflow:hidden;background:#0e1620;box-shadow:0 8px 30px rgba(0,0,0,.45);position:relative}.pframe.computer{border-radius:10px;border-width:5px}.pframe iframe{border:0;transform-origin:0 0;display:block;position:absolute;left:0;top:0;pointer-events:none}
+#ansNote{font-size:13px;color:#5be3c0;min-height:16px}
 html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed header b{font-size:14px}html.embed main{padding:8px 10px}html.embed .cols{gap:8px}html.embed #tx{max-height:22vh}
 </style></head><body>
 <script src="/call-content.js"></script>
@@ -27,6 +36,14 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
   <div id="shareLine" class="dim" hidden></div>
   <div class="row linkrow"><span class="dim">Homeowner link (you send it; nothing is sent for you)</span></div>
   <div class="row linkrow"><input id="link" class="grow" readonly aria-label="Homeowner link"><button id="copy">Copy</button></div>
+  <details id="presD" class="linkrow"><summary><b>Present</b><span id="devLine">Homeowner not on yet</span></summary>
+   <div class="row" style="margin-top:0"><div class="seg" role="group" aria-label="How to present"><button type="button" data-pm="native" title="The slides draw themselves on the homeowner's own screen: always fits their phone">On their screen</button><button type="button" data-pm="screen" title="Fallback: share a window (they can pinch to zoom)">Share my screen</button><button type="button" data-pm="off">Off</button></div><button type="button" id="txtLink" class="primary" title="Prepares the text with the homeowner link (you send it)">📲 Text the link</button></div>
+   <div class="pgrid"><div>
+    <div class="slidebar" id="slidebar" aria-label="Slides"></div>
+    <div class="dim" style="margin:2px 0 6px">Type what they tell you: their screen changes as you type. Tap into a box to put that question on their screen.</div>
+    <div class="nf" id="numForm"></div><div id="ansNote"></div>
+   </div><div class="pphone"><div class="pframe" id="pframe"><iframe id="pv" title="What the homeowner sees" tabindex="-1"></iframe></div><span class="dim" id="pvCap">What they see</span></div></div>
+  </details>
   <div id="msg" class="msg" hidden></div>
   <div class="cols"><div><h4>Live transcript</h4><div id="tx"></div></div><div><h4>The AI heard (tap Use to put it in the case file)</h4><div id="sugs"><span class="dim">Nothing yet.</span></div><div id="aimsg" class="msg" hidden></div></div><div><h4>Live coach <span class="dim" style="text-transform:none;letter-spacing:0">(only you see this)</span></h4><div id="coach"></div><div class="row"><input id="said" class="grow" placeholder="Or type what they said…" aria-label="What the homeowner said"><button id="saidGo">Coach</button></div><div id="chips" class="chips"></div></div></div>
  </section>
@@ -116,7 +133,7 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
       if (!window.Daily) throw new Error('The video tool did not load. Check the internet and reload this window.');
       const call = window.Daily.createCallObject({ subscribeToTracksAutomatically: true }); S.call = call; wire(call);
       await call.join({ url: room.room_url, token: room.rep_token, startVideoOff: !!S.inperson });   // in person: the camera stays off, only the microphone matters
-      S.status = 'live'; S.link = room.guest_url; S.startedAt = new Date().toISOString(); try { const me = call.participants().local; S.selfId = me && me.session_id; } catch (e) {}
+      S.status = 'live'; S.link = (S.presentMode && (room.short_url || room.viewer_url)) || room.guest_url;   /* v1.24: the one-text flow sends our own viewer page (rep on top, slides native below); an older server without it falls back to the Daily link */ S.startedAt = new Date().toISOString(); try { const me = call.participants().local; S.selfId = me && me.session_id; } catch (e) {}
       paint(); sync();
     } catch (e) {
       if (S.rejoin) {   // a failed rejoin must NEVER delete the room the homeowner may still be in
@@ -145,11 +162,12 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
     on('transcription-stopped', () => { S.txOn = false; S.txStarting = false; paint(); });
     on('transcription-error', e => { S.txOn = false; S.txStarting = false; S.aiMsg = 'Live transcript could not start (' + String((e && (e.errorMsg || e.error || e.message)) || 'unknown').slice(0, 80) + ').'; paint(); });
     on('transcription-message', e => { const text = String(e.text || '').replace(/\s+/g, ' ').trim(); if (!text) return; const local = S.selfId && e.participantId === S.selfId; S.tx.push({ who: S.inperson ? 'BOTH' : local ? 'REP' : 'HOMEOWNER', text: text.slice(0, 600) }); if (S.tx.length > 300) S.tx.shift(); paint(); if (!local || S.inperson) { /* in person: one mic hears both people, so every line can be the homeowner's: the coach and the AI listen to all of it */ coachOn(S.tx.filter(l => l.who !== 'REP').slice(-2).map(l => l.text).join(' '), 'heard'); schedule(); } });
-    on('local-screen-share-started', () => { S.sharing = true; S.msg = ''; paint(); });
-    on('local-screen-share-stopped', () => { S.sharing = false; paint(); });
+    on('local-screen-share-started', () => { S.sharing = true; S.msg = ''; if (S.pres.mode !== 'screen') { S.pres.mode = 'screen'; presPaint(); presSend(); } paint(); });   // v1.24: a viewer on our page switches to the shared window (fit to width, pinch zoom)
+    on('local-screen-share-stopped', () => { S.sharing = false; if (S.pres.mode === 'screen') { S.pres.mode = S.presentMode ? 'native' : 'off'; presPaint(); presSend(); } paint(); });
     on('camera-error', () => { S.msg = 'Camera or microphone is blocked. Allow it in the browser address bar, then reload this window.'; paint(); });
     on('error', e => { if (/blocked/.test(S.msg)) return; S.msg = 'The video call hit a problem: ' + String((e && (e.errorMsg || e.error)) || 'unknown').slice(0, 100); paint(); });   /* the plain camera/mic message is never overwritten by a technical one */
     on('left-meeting', () => { if (S.status === 'live') endCall(); });
+    wirePresent(on);
   }
   function sync() {   // consent gate: transcription runs only while "OK to record" is ticked in DoorBoss
     if (!S.call || S.status !== 'live') return;
@@ -168,7 +186,7 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
     S.aiBusy = false; paint(); if (S.tx.length > n && S.call) schedule();
   }
   function merge(fields) { for (const k of Object.keys(fields)) { const f = fields[k]; if (!f || f.v === null || f.v === undefined || !LABEL[k]) continue; if (S.seen[k + '|' + String(f.v)]) continue; const i = S.sugs.findIndex(s => s.k === k), item = { k, v: f.v, c: f.c, e: String(f.e || '') }; if (i >= 0) S.sugs[i] = item; else S.sugs.push(item); } }
-  function useSug(k, yes) { const i = S.sugs.findIndex(s => s.k === k); if (i < 0) return; const s = S.sugs[i]; S.sugs.splice(i, 1); S.seen[k + '|' + String(s.v)] = 1; if (yes) post({ type: 'apply', k: s.k, v: s.v, c: s.c, label: LABEL[s.k] }); paint(); }
+  function useSug(k, yes) { const i = S.sugs.findIndex(s => s.k === k); if (i < 0) return; const s = S.sugs[i]; S.sugs.splice(i, 1); S.seen[k + '|' + String(s.v)] = 1; if (yes) { post({ type: 'apply', k: s.k, v: s.v, c: s.c, label: LABEL[s.k] }); presFromAI(s.k, s.v); } paint(); }
   function sendTranscript() {   // 10/21 (Charles: everything from the call shows in the intake): the transcript goes to the intake's call log when the call ends. A transcript only exists after "OK to record".
     if (S.txSent || !S.tx.length || !(S.token || getCode())) return; const room = (S.room && S.room.room_name) || ''; if (!room) return; S.txSent = true;
     const h = { 'Content-Type': 'application/json' }; if (S.token) h['Authorization'] = 'Bearer ' + S.token; if (getCode()) h['X-Call-Code'] = getCode();
@@ -184,6 +202,87 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
     $('remote').srcObject = null; $('self').srcObject = null; S.rs = null; S.remote = false; S.txOn = false; S.txStarting = false; S.link = '';
   }
   async function endCall() { if (S.ended) return; S.ended = true; await teardown(); S.status = 'ended'; paint(); post({ type: 'ended', by: 'end' }); if (!EMBED) setTimeout(() => { try { window.close(); } catch (e) {} }, 400); }
+  /* ===== v1.24 PRESENT (12/15, Chase: "something that knows I'm sharing on someone that's on mobile ... I don't have to shrink my screen down so it fits on their mobile";
+     "the very first slide ... is interactive, so you can ask the customer how much they pay ... and it changes what the customer sees live on the screen").
+     The homeowner's page (/join) draws the presentation itself, sized for THEIR device; this window only sends {mode, slide, numbers} over the call's data channel
+     (Daily app-message). Their page reports its screen (phone 390x844 portrait ...) and the same page runs here, framed at that size, as the live preview.
+     Raw screen share stays as the fallback ("Share my screen"): our viewer fits it to width with pinch zoom. Nothing here is saved anywhere: the numbers live in this call only. */
+  const PFIELDS = [['monthly_payment', 'Solar payment / mo', '$'], ['utility_bill', 'Electric bill / mo', '$'], ['promised_monthly', 'Told they would pay / mo', '$'], ['loan_balance', 'Loan balance', '$'], ['interest_rate', 'Interest rate %', '%'], ['loan_term_years', 'Loan term (years)', ''], ['year_installed', 'Year installed', ''], ['installer', 'Installer', 'txt']];
+  const PRANGE = { monthly_payment: [0, 20000], utility_bill: [0, 5000], promised_monthly: [0, 20000], loan_balance: [0, 5e6], interest_rate: [0, 40], loan_term_years: [0, 40], year_installed: [1990, 2035] };
+  const DECK_N = 9;
+  S.pres = { mode: 'off', i: 0, n: {}, asked: '' }; S.dev = null;
+  function pnum(k, raw) {   // "$289/mo", "289.50", "6.99%", "2,000" -> a number in range, else null; "29.8k" -> 29800
+    const t = String(raw == null ? '' : raw).trim().toLowerCase(); if (!t) return null; const m = t.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(k)?/); if (!m) return null;
+    const v = parseFloat(m[1]) * (m[2] ? 1000 : 1), r = PRANGE[k]; if (!isFinite(v) || !r || v < r[0] || v > r[1]) return null; return Math.round(v * 100) / 100;
+  }
+  const ptxt = v => String(v == null ? '' : v).replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 40);
+  function presMsg() { return { dbp: 1, t: 'pres', mode: S.pres.mode, i: S.pres.i, n: S.pres.n, asked: S.pres.mode === 'native' && S.pres.i === 0 ? S.pres.asked : '', first: String(S.client || '').split(' ')[0], lang: 'en' }; }
+  let presT = null;
+  function presSend(now) {
+    const go = () => { const m = presMsg(); try { if (S.call && S.status === 'live') S.call.sendAppMessage(m, '*'); } catch (e) {} try { const f = $('pv'); if (f && f.contentWindow) f.contentWindow.postMessage({ dbpPreview: 1, st: m }, location.origin); } catch (e) {} };
+    clearTimeout(presT); if (now) go(); else presT = setTimeout(go, 60);
+  }
+  function presDevice() {
+    const d = S.dev, el = $('devLine'), w = d ? d.w : 390, h = d ? d.h : 844, kind = d ? d.kind : 'phone';
+    el.className = d ? 'on' : ''; el.textContent = d ? 'Homeowner is on a ' + d.kind + ' (' + d.w + '×' + d.h + (d.kind !== 'computer' ? ', ' + d.o : '') + ')' : S.remote ? 'Homeowner is on the plain video link: slides on their screen need the new link (or use "Share my screen")' : 'Homeowner not on yet';
+    const box = $('pframe'), f = $('pv'), maxW = kind === 'computer' ? 300 : w > h ? (window.innerWidth < 640 ? Math.min(330, window.innerWidth - 60) : 360) : (window.innerWidth < 640 ? 170 : 210), sc = Math.min(maxW / w, 440 / h);
+    f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = 'scale(' + sc + ')'; box.style.width = Math.round(w * sc) + 'px'; box.style.height = Math.round(h * sc) + 'px'; box.className = 'pframe' + (kind === 'computer' ? ' computer' : '');
+    $('pvCap').textContent = d ? 'Exactly what they see now' : 'Preview at a typical phone size';
+  }
+  function presPaint() {
+    document.querySelectorAll('[data-pm]').forEach(b => { b.className = b.dataset.pm === S.pres.mode ? 'on' : ''; });
+    const sb = $('slidebar');
+    if (!sb.childElementCount) {
+      const btn = (lbl, f, aria) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lbl; if (aria) b.setAttribute('aria-label', aria); b.onclick = f; sb.appendChild(b); return b; };
+      const go = i => { S.pres.i = Math.max(0, Math.min(DECK_N, i)); if (S.pres.mode === 'off') S.pres.mode = 'native'; presPaint(); presSend(); };
+      btn('◀', () => go(S.pres.i - 1), 'Previous slide');
+      btn('Your numbers', () => go(0)).dataset.si = 0; for (let i = 1; i <= DECK_N; i++) btn(String(i), () => go(i), 'Slide ' + i).dataset.si = i;
+      btn('▶', () => go(S.pres.i + 1), 'Next slide');
+    }
+    sb.querySelectorAll('[data-si]').forEach(b => { b.className = +b.dataset.si === S.pres.i ? 'on' : ''; });
+    const nf = $('numForm');
+    if (!nf.childElementCount) for (const [k, lbl, kind] of PFIELDS) {
+      const l = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input'); sp.textContent = lbl; inp.id = 'pn_' + k; inp.autocomplete = 'off'; inp.inputMode = kind === 'txt' ? 'text' : 'decimal'; inp.placeholder = kind === '$' ? '$' : kind === '%' ? '%' : '';
+      inp.oninput = () => { inp.classList.remove('ho'); const v = kind === 'txt' ? ptxt(inp.value) : pnum(k, inp.value); if (v === null || v === '') delete S.pres.n[k]; else S.pres.n[k] = v; presSend(); };
+      inp.onfocus = () => { S.pres.asked = k; presSend(); }; inp.onblur = () => { setTimeout(() => { if (S.pres.asked === k) { S.pres.asked = ''; presSend(); } }, 150); };
+      l.appendChild(sp); l.appendChild(inp); nf.appendChild(l);
+    }
+    presDevice();
+  }
+  function presFromAI(k, v) { const f = PFIELDS.find(x => x[0] === k); if (!f) return; const val = f[2] === 'txt' ? ptxt(v) : pnum(k, v); if (val === null || val === '') return; S.pres.n[k] = val; const inp = $('pn_' + k); if (inp) inp.value = String(val); presSend(); }   // an AI fact the rep accepted (Use) also fills the numbers slide
+  function wirePresent(on) {
+    on('app-message', e => {
+      const m = e.data || {}; if (m.dbp !== 1) return;
+      if (m.t === 'dev') { const w = +m.w | 0, h = +m.h | 0; if (w < 200 || h < 200 || w > 4000 || h > 4000) return; S.dev = { w, h, o: m.o === 'landscape' ? 'landscape' : 'portrait', kind: ['phone', 'tablet', 'computer'].indexOf(m.kind) >= 0 ? m.kind : 'phone' }; if (!$('presD').open) $('presD').open = true; presDevice(); }   // they are on our viewer (e.g. after a Rejoin): the Present panel opens
+      else if (m.t === 'hello') presSend(true);
+      else if (m.t === 'ans') {   // the homeowner typed a number on their own screen
+        const k = String(m.k || ''), f = PFIELDS.find(x => x[0] === k); if (!f) return; const v = f[2] === 'txt' ? ptxt(m.v) : pnum(k, m.v); if (v === null || v === '') return;
+        S.pres.n[k] = v; const inp = $('pn_' + k); if (inp) { inp.value = String(v); inp.classList.add('ho'); }
+        $('ansNote').textContent = 'The homeowner typed ' + f[1].toLowerCase() + ': ' + (f[2] === '$' ? '$' + Number(v).toLocaleString('en-US') : v); presSend();
+      }
+    });
+    on('participant-joined', e => { if (e.participant && !e.participant.local) { presSend(true); presDevice(); setTimeout(() => { try { S.call && S.call.sendAppMessage({ dbp: 1, t: 'whoareyou' }, '*'); } catch (x) {} }, 1500); } });
+    on('participant-left', e => { if (e.participant && !e.participant.local) { S.dev = null; presDevice(); } });
+  }
+  document.querySelectorAll('[data-pm]').forEach(b => { b.onclick = async () => {
+    const want = b.dataset.pm;
+    if (want === 'screen') { if (!S.sharing) $('share').click(); S.pres.mode = 'screen'; }   // the browser's window picker needs this real tap
+    else { if (S.sharing && S.call) { try { await S.call.stopScreenShare(); } catch (e) {} } S.pres.mode = want; }
+    presPaint(); presSend();
+  }; });
+  $('txtLink').onclick = () => {   // v1.24 the "one text": DoorBoss (the opener) has the homeowner's phone and the OK-to-text check, so it opens Messages with this filled in; nothing is sent for the rep. No DoorBoss answer = the text is copied.
+    if (!S.link) { S.msg = 'The link is not ready yet: wait for the room.'; paint(); return; }
+    const first = String(S.client || '').split(' ')[0], rep = String(S.name || '').split(' ')[0];
+    const body = 'Hi' + (first ? ' ' + first : '') + ', it\'s ' + (rep && rep !== 'Rep' ? rep + ' ' : '') + 'with Elite Solar Recovery. Tap this to join our video call. You will see me and your numbers right on your phone: ' + S.link;
+    S.textAck = false; post({ type: 'textlink', link: S.link, body });
+    setTimeout(() => { if (S.textAck) return; const fail = () => { S.msg = 'Copy this into a text: ' + body; paint(); }; try { navigator.clipboard.writeText(body).then(() => { S.msg = 'Text copied: paste it into a message to the homeowner.'; paint(); }, fail); } catch (e) { fail(); } }, 700);
+  };
+  $('pv').addEventListener('load', () => presSend(true));
+  window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.dbpPreviewReady && e.source === $('pv').contentWindow) presSend(true); });
+  window.addEventListener('resize', () => presDevice());
+  $('pv').src = '/join?preview=1';
+  presPaint();
+
   $('saveCode').onclick = () => { const v = $('code').value.trim(); if (v.length < 8) { $('gateMsg').hidden = false; $('gateMsg').textContent = 'That code looks too short.'; return; } setCode(v); $('gateMsg').hidden = true; start(); };
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('saveCode').click(); });
   $('mic').onclick = () => { S.micOn = !S.micOn; try { S.call.setLocalAudio(S.micOn); } catch (e) {} paint(); };
@@ -207,10 +306,11 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
   $('copy').onclick = () => { try { navigator.clipboard.writeText(S.link).then(() => copied(true), () => { $('link').select(); copied(false); }); } catch (e) { $('link').select(); copied(false); } };
   window.addEventListener('message', e => {
     if (!okOpener || e.origin !== TARGET || e.source !== OPENER) return; const m = e.data || {};
-    if (m.type === 'init') { S.name = String(m.name || 'Rep').slice(0, 40); S.client = String(m.client || '').slice(0, 60); S.installer = String(m.installer || '').slice(0, 60); S.seed = Date.now() % 97; paintCoach(); S.consent = !!m.consent; S.token = /^[\x21-\x7e]{8,4096}$/.test(String(m.token || '')) ? String(m.token) : ''; S.rejoin = /^db-[0-9a-f]{10}$/.test(String(m.rejoin || '')) ? String(m.rejoin) : ''; S.pid = /^[0-9a-f-]{36}$/.test(String(m.property_id || '')) ? String(m.property_id) : ''; S.iid = /^[A-Za-z0-9_-]{4,80}$/.test(String(m.intake_id || '')) ? String(m.intake_id) : ''; S.inperson = m.inperson === true; if (S.inperson) { S.camOn = false; S.consent = true; post({ type: 'consent', rec: true }); } sync(); if (!S.begun) { S.begun = true; start(); } }   // a room is made only after the real DoorBoss page (checked origin + window) says init: a page that merely opens this URL gets nothing
+    if (m.type === 'init') { S.name = String(m.name || 'Rep').slice(0, 40); S.client = String(m.client || '').slice(0, 60); S.installer = String(m.installer || '').slice(0, 60); S.seed = Date.now() % 97; paintCoach(); S.consent = !!m.consent; S.token = /^[\x21-\x7e]{8,4096}$/.test(String(m.token || '')) ? String(m.token) : ''; S.rejoin = /^db-[0-9a-f]{10}$/.test(String(m.rejoin || '')) ? String(m.rejoin) : ''; S.pid = /^[0-9a-f-]{36}$/.test(String(m.property_id || '')) ? String(m.property_id) : ''; S.iid = /^[A-Za-z0-9_-]{4,80}$/.test(String(m.intake_id || '')) ? String(m.intake_id) : ''; S.inperson = m.inperson === true; S.presentMode = m.present === true && !S.inperson; if (S.presentMode) { S.pres.mode = 'native'; $('presD').open = true; presPaint(); } if (S.inperson) { S.camOn = false; S.consent = true; post({ type: 'consent', rec: true }); } sync(); if (!S.begun) { S.begun = true; start(); } }   // a room is made only after the real DoorBoss page (checked origin + window) says init: a page that merely opens this URL gets nothing
     else if (m.type === 'consent') { S.consent = !!m.rec; sync(); if (S.consent) schedule(); }
     else if (m.type === 'slides') { S.slidesOpen = !!m.open; paint(); if (S.slidesOpen) { try { window.focus(); } catch (e) {} } }   // DoorBoss opened/closed the slide window: show the hint, bring this window up so "Share slides" is one tap away
     else if (m.type === 'use') useSug(String(m.k), !!m.yes);
+    else if (m.type === 'textlink-ok') S.textAck = true;   // v1.24: DoorBoss opened Messages with the text
     else if (m.type === 'end') endCall();
   });
   window.addEventListener('pagehide', () => { sendTranscript(); try { if (S.call) S.call.leave(); } catch (e) {} post({ type: 'ended', by: S.ended ? 'end' : 'closed' }); });   // 'closed' = the room is still open: the opener offers Rejoin

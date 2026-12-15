@@ -1,5 +1,28 @@
 # CLAUDE.md - Dial Smart System
 
+### December 15, 2026 - DoorBoss Present Flow: One Text + Homeowner Viewer + Live "Your Numbers" Slide (NOT DEPLOYED)
+
+**What was built/fixed/changed**
+- New homeowner viewer `/join` (`docs/wholesale/doorboss-call/join.html`): one tap to join, rep video small on top, the presentation rendered natively on the homeowner's device below (always fits a phone). Modes: native slides (slide 0 = interactive "Your numbers", 1-9 = deck images), raw screen share fallback (fit to width + pinch zoom), off.
+- Call window (`call.html` v1.24): Present panel - mode switch, slide bar, number inputs synced live over Daily app-messages, "Homeowner is on a phone (390x844, portrait)" line + live phone-frame preview (the same join.html in `?preview=1`), "Text the link".
+- Server (`doorboss_ai.py` 1.24.0): `/room` + `/room/rejoin` add `viewer_url` and `short_url` (old fields unchanged); `GET /join`; `GET /j/<code>` short link -> 302 to the viewer while the room is open.
+- DoorBoss v95 (Cryptouprise.github.io branch `chief/d2d-present-flow`): "Present (one text)" button opens the room and a prefilled text with the short link (same OK-to-text check).
+
+**Key files modified**
+- `docs/wholesale/doorboss-call/doorboss_ai.py`, `call.html`, `join.html` (new), `tests/` (new: `test_present_server.py`, `fake_server.py`, `fake-daily.js`, `present.e2e.cjs`, `before-shots.cjs`)
+
+**Database changes made**
+- None.
+
+**Deployment status**
+- Not deployed. Deploy must copy `join.html` into the service `static/` dir. Optional env `DOORBOSS_PUBLIC_URL`.
+- Server unit tests 7/7 and two-browser Playwright test 17/17 pass locally (Daily stubbed).
+
+**Gotchas / lessons learned**
+- The guest pass rides in the URL #fragment (never reaches a server log) and is wiped from the address bar.
+- Normal "Start video call" still sends Daily's own page; only the present flow sends the new viewer (one-line switch in `call.html start()`).
+- Video tracks can't cross Playwright contexts: the fake Daily paints the other person's video locally and relays app-messages through the test.
+
 ### July 20, 2026 - Lovable Agent Integrations MCP Server
 
 **What was built/fixed/changed**
