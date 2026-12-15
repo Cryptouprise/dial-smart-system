@@ -25,6 +25,7 @@ button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid #2c4156;ba
 .pphone{display:flex;flex-direction:column;align-items:center;gap:6px}.pframe{border:7px solid #2a3a4c;border-radius:26px;overflow:hidden;background:#0e1620;box-shadow:0 8px 30px rgba(0,0,0,.45);position:relative}.pframe.computer{border-radius:10px;border-width:5px}.pframe iframe{border:0;transform-origin:0 0;display:block;position:absolute;left:0;top:0;pointer-events:none}
 #ansNote{font-size:13px;color:#5be3c0;min-height:16px}
 html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed header b{font-size:14px}html.embed main{padding:8px 10px}html.embed .cols{gap:8px}html.embed #tx{max-height:22vh}
+#endAsk{position:fixed;inset:0;z-index:50;background:rgba(5,9,13,.72);display:grid;place-items:center;padding:16px}#endAsk .ea{background:#121d29;border:1px solid #2c4156;border-radius:14px;padding:16px;max-width:360px;width:100%}#endAsk .ea b{font-size:17px}#endAsk .ea p{margin:6px 0 4px}#endAsk button{min-height:44px}
 </style></head><body>
 <script src="/call-content.js"></script>
 <header><b id="ttl">DoorBoss video call</b><span id="stat">starting…</span></header>
@@ -296,11 +297,16 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
       else { await S.call.startScreenShare({ displayMediaOptions: { video: { displaySurface: 'window' }, audio: false, selfBrowserSurface: 'exclude' } }); }
     } catch (e) { S.msg = /NotAllowed|Permission|denied/i.test(String(e && (e.message || e.errorMsg) || '')) ? 'Sharing was cancelled (nothing was shown).' : 'Could not share: ' + String((e && (e.message || e.errorMsg)) || 'unknown').slice(0, 100); paint(); }
   };
-  $('end').onclick = () => {   // two taps here too (the DoorBoss card already has it): one stray tap must not hang up on the homeowner
-    const b = $('end'); if (S.armEnd && Date.now() - S.armEnd < 4000) { S.armEnd = 0; endCall(); return; }
-    S.armEnd = Date.now(); b.dataset.label = b.dataset.label || b.textContent; b.textContent = 'Tap again to end the call';
-    setTimeout(() => { if (S.armEnd && Date.now() - S.armEnd >= 4000) { S.armEnd = 0; b.textContent = b.dataset.label; } }, 4100);
+  /* v1.24 (12/15, Chase: "End only with a confirm") - the End button in here asks once, the same words as the DoorBoss dock's End; the call runs until they say yes */
+  $('end').onclick = () => {
+    let o = $('endAsk'); if (!o) { o = document.createElement('div'); o.id = 'endAsk'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+      o.innerHTML = '<div class="ea"><b id="eaT"></b><p id="eaP" class="dim"></p><div class="row" style="justify-content:flex-end"><button id="eaNo">Cancel</button><button class="danger" id="eaYes">End call</button></div></div>'; document.body.appendChild(o);
+      $('eaNo').onclick = () => { o.hidden = true; }; o.onclick = e => { if (e.target === o) o.hidden = true; }; $('eaYes').onclick = () => { o.hidden = true; endCall(); }; }
+    $('eaT').textContent = S.inperson ? 'End the in-person recording?' : 'End the video call?';
+    $('eaP').textContent = S.inperson ? 'The recording stops and is saved to this client.' : 'This hangs up for you and the homeowner.';
+    $('eaYes').textContent = S.inperson ? 'End recording' : 'End call'; o.hidden = false; try { $('eaNo').focus(); } catch (e) {}
   };
+  document.addEventListener('keydown', e => { const o = $('endAsk'); if (e.key === 'Escape' && o && !o.hidden) o.hidden = true; });
   const copied = ok => { const b = $('copy'); b.textContent = ok ? 'Copied ✓' : 'Select + copy'; setTimeout(() => { b.textContent = 'Copy'; }, 2500); };
   $('rec').onclick = () => { S.consent = !S.consent; sync(); if (S.consent) schedule(); post({ type: 'consent', rec: S.consent }); paint(); };   // DoorBoss / the intake page tick their own "record" switch to match
   $('copy').onclick = () => { try { navigator.clipboard.writeText(S.link).then(() => copied(true), () => { $('link').select(); copied(false); }); } catch (e) { $('link').select(); copied(false); } };
