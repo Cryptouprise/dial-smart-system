@@ -2,6 +2,11 @@
 """DoorBoss AI service (runs on Hermes). One small stdlib HTTP server behind Caddy (doorboss-ai.178-156-248-248.sslip.io -> 127.0.0.1:4061).
   GET  /health      no secrets
   POST /room        private Daily room + rep token + homeowner link   (auth)
+                    1.24 (12/15, Chase: "send one text ... you can see the person at the top and their screen"): ALSO returns viewer_url (/join, our own
+                    mobile-first homeowner page: rep video on top, the presentation rendered natively below) + short_url (/j/<code>, for the one text).
+                    Every old field (room_name, room_url, rep_token, guest_url, exp, record_allowed, inperson) is unchanged.
+  GET  /join        the homeowner viewer page (join.html); the room + guest pass ride in the #fragment, never in a request
+  GET  /j/<code>    short text link -> 302 to /join#u=<room url>&t=<guest pass> while the room is open; unknown / ended = the same plain "ended" page
   POST /room/end    delete a room THIS service made                   (auth)
   POST /extract     DeepSeek fills intake fields from a transcript; every field must quote the transcript (anti-hallucination)  (auth)
   POST /complete    after-meeting GHL update via post_call.py; dry-run unless DOORBOSS_POSTCALL_MODE=live + DOORBOSS_POSTCALL_LIVE=1  (auth)
@@ -13,7 +18,7 @@ Nothing personal is logged (no transcripts, no names): one line per request with
 import os, re, sys, json, time, hmac, hashlib, secrets, threading, urllib.request, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.23.0"   # 10/26: /perf/board takes a date range (Team tab date bar: last week, custom From/To); was 1.22.0   # 10/23: rep assistant v2 (counts around the rep, places, bankrupt installers, approved coach lines, map/route actions); AI back on OpenRouter (no client data through OrcaRouter); was 1.21.0   # 10/21: "Live in-person record" (Charles): same room/transcript/AI path with the rep's mic only; kept recordings of in-person sessions are diarized
+VERSION = "1.24.0"   # 12/15: present flow (/join viewer + /j short link + viewer_url/short_url on /room); was 1.23.0   # 10/26: /perf/board takes a date range (Team tab date bar: last week, custom From/To); was 1.22.0   # 10/23: rep assistant v2 (counts around the rep, places, bankrupt installers, approved coach lines, map/route actions); AI back on OpenRouter (no client data through OrcaRouter); was 1.21.0   # 10/21: "Live in-person record" (Charles): same room/transcript/AI path with the rep's mic only; kept recordings of in-person sessions are diarized
 E = os.environ.get
 DAILY_BASE = E("DAILY_BASE", "https://api.daily.co/v1").rstrip("/")
 LLM_URL = E("LLM_URL", "https://openrouter.ai/api/v1/chat/completions")
@@ -90,14 +95,36 @@ def make_room(body):
             except Exception: pass
         raise
     # v1.15: remember who made the room (and its guest link) so that rep can REJOIN it if their window closes while the homeowner is still on
-    with LOCK: STATE["rooms"][name] = {"at": int(time.time()), "exp": exp, "url": url, "guest_url": url + "?t=" + guest, "rep_id": str(body.get("_rep_id") or "")}; save_state(STATE)
+    code = secrets.token_urlsafe(9)   # 1.24: 72-bit short code for the one text (a guessable room name never unlocks the guest pass)
+    viewer = "/join#" + urllib.parse.urlencode({"u": url, "t": guest})
+    base = str(body.get("_base") or "")
+    with LOCK: STATE["rooms"][name] = {"at": int(time.time()), "exp": exp, "url": url, "guest_url": url + "?t=" + guest, "rep_id": str(body.get("_rep_id") or ""), "code": code, "viewer": viewer}; save_state(STATE)
     try:   # v1.17: file this room's recordings under the right company / house / intake later
         import recordings as REC
         pid = str(body.get("property_id") or ""); iid = str(body.get("intake_id") or "")
         REC.remember_room(name, {"rep_id": str(body.get("_rep_id") or ""), "rep_name": rep_name, "company_id": str(body.get("_company_id") or ""), "kind": "inperson" if inperson else "video",
                                  "property_id": pid if re.fullmatch(r"[0-9a-f-]{36}", pid) else "", "intake_id": iid if re.fullmatch(r"[A-Za-z0-9_-]{4,80}", iid) else ""})
     except Exception as e: log("rec remember: " + type(e).__name__)
-    return 200, {"room_name": name, "room_url": url, "rep_token": rep, "guest_url": url + "?t=" + guest, "exp": exp, "record_allowed": E("DOORBOSS_RECORD") == "1", "inperson": inperson}
+    return 200, {"room_name": name, "room_url": url, "rep_token": rep, "guest_url": url + "?t=" + guest, "exp": exp, "record_allowed": E("DOORBOSS_RECORD") == "1", "inperson": inperson,
+                 "viewer_url": base + viewer, "short_url": base + "/j/" + code}   # 1.24: new fields only
+
+def public_base(headers):
+    """1.24: the public https origin of this service for links in a text (env DOORBOSS_PUBLIC_URL wins; else the Host our proxy forwarded)"""
+    b = E("DOORBOSS_PUBLIC_URL", "").rstrip("/")
+    if b: return b
+    host = re.sub(r"[^A-Za-z0-9.:-]", "", str(headers.get("Host") or ""))[:120]
+    if not host: return ""
+    return ("http://" if re.match(r"(127\.0\.0\.1|localhost)(:|$)", host) else "https://") + host
+
+def short_link(code):
+    """1.24: /j/<code> -> the viewer link of an OPEN room made by this service, else None (ended and unknown look the same)"""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,20}", code or ""): return None
+    now = time.time()
+    with LOCK:
+        for info in STATE["rooms"].values():
+            if isinstance(info, dict) and info.get("code") and hmac.compare_digest(str(info["code"]), code):
+                return info.get("viewer") if int(info.get("exp") or 0) > now + 15 else None
+    return None
 
 def rejoin_room(body, rep):
     """10/19 (Charles: "no place to go back in the app and reopen my meeting ... the homeowner was still on"): the SAME rep gets a fresh pass into a room they made, while it is open"""
@@ -117,7 +144,9 @@ def rejoin_room(body, rep):
     rep_name = re.sub(r"[^\w .'-]", "", str(body.get("rep_name") or "Rep"))[:40] or "Rep"
     tok = daily("POST", "/meeting-tokens", {"properties": dict({"room_name": name, "user_name": rep_name, "is_owner": True, "exp": exp}, **({"enable_recording": "cloud"} if E("DOORBOSS_RECORD") == "1" else {}))}).get("token")
     if not (url and tok): raise Upstream("daily returned no url/token")
-    return 200, {"room_name": name, "room_url": url, "rep_token": tok, "guest_url": info.get("guest_url") or "", "exp": exp, "rejoined": True, "record_allowed": E("DOORBOSS_RECORD") == "1"}
+    base = str(body.get("_base") or "")
+    return 200, {"room_name": name, "room_url": url, "rep_token": tok, "guest_url": info.get("guest_url") or "", "exp": exp, "rejoined": True, "record_allowed": E("DOORBOSS_RECORD") == "1",
+                 "viewer_url": (base + info["viewer"]) if info.get("viewer") else "", "short_url": (base + "/j/" + info["code"]) if info.get("code") else ""}   # 1.24: new fields only
 
 def end_room(body):
     name = str(body.get("room_name") or "")
@@ -294,7 +323,8 @@ class H(BaseHTTPRequestHandler):
         if template: data = data.replace(b"__ALLOWED_OPENERS__", json.dumps(sorted(ORIGINS)).encode())
         self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "public, max-age=86400" if cache else "no-store"); self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("Referrer-Policy", "no-referrer")
-        if template: self.send_header("Content-Security-Policy", "frame-ancestors 'self' " + " ".join(sorted(ORIGINS)))      # 10/22: DoorBoss docks the call page in a frame (one screen); only our own origins may frame it; no COOP header (it would cut window.opener for the pop-out fallback)
+        if template: self.send_header("Content-Security-Policy", "frame-ancestors 'self' " + " ".join(sorted(ORIGINS)))
+        elif name == "join.html": self.send_header("Content-Security-Policy", "frame-ancestors 'self'")   # 1.24: only the rep's own call window (same site) frames it, as the live phone preview      # 10/22: DoorBoss docks the call page in a frame (one screen); only our own origins may frame it; no COOP header (it would cut window.opener for the pop-out fallback)
         self.end_headers(); self.wfile.write(data)
     def rec_file(self):
         import recordings as REC
@@ -328,6 +358,14 @@ class H(BaseHTTPRequestHandler):
         if p == "/health":
             self.send(200, {"ok": True, "version": VERSION, "daily": bool(E("DAILY_API_KEY")), "llm": bool(E("OPENROUTER_API_KEY")), "record_allowed": E("DOORBOSS_RECORD") == "1", "postcall_mode": E("DOORBOSS_POSTCALL_MODE", "dry"), "ai_spend_today": STATE.get("ai_spend", 0), "rooms_today": STATE.get("rooms_today", 0)})
         elif p == "/call": self.static("call.html", "text/html; charset=utf-8", template=True)
+        elif p == "/join": self.static("join.html", "text/html; charset=utf-8")   # 1.24: homeowner viewer (no secrets in the page; the pass is in the #fragment)
+        elif p.startswith("/j/"):
+            if limited("short", self.ip(), 40, 600): self.send(429, {"error": "slow down"})
+            else:
+                v = short_link(p[3:])
+                if v:
+                    self.send_response(302); self.send_header("Location", v); self.send_header("Content-Length", "0"); self.send_header("Cache-Control", "no-store"); self.send_header("Referrer-Policy", "no-referrer"); self.end_headers()
+                else: self.static("join.html", "text/html; charset=utf-8")   # the page itself says "this call has ended" when it has no room
         elif p == "/call-content.js": self.static("call-content.js", "application/javascript; charset=utf-8", cache=True)   # 10/21: Live coach words for the call window (same file as DoorBoss)
         elif p == "/vendor/daily-js-0.93.0.js": self.static("daily-js-0.93.0.js", "application/javascript; charset=utf-8", cache=True)
         elif p == "/recordings/file": self.rec_file()
@@ -355,13 +393,14 @@ class H(BaseHTTPRequestHandler):
                     elif path == "/room":
                         body["_rep_id"] = (getattr(self, "rep", None) or {}).get("id") or ""   # the room remembers its rep (for Rejoin)
                         body["_company_id"] = (getattr(self, "rep", None) or {}).get("company_id") or ""   # ...and its company (recordings are filed per company)
+                        body["_base"] = public_base(self.headers)   # 1.24: absolute viewer/short links for the text
                         code, out = (429, {"error": "slow down"}) if limited("room", who, 60, 3600) else make_room(body)
                         if code == 200:
                             try:
                                 import metering; metering.record("video_room", getattr(self, "rep", None) or {"name": body.get("rep_name")}, 1, 0)
                             except Exception: pass
                     elif path == "/room/end": code, out = end_room(body)
-                    elif path == "/room/rejoin": code, out = (429, {"error": "slow down"}) if limited("rejoin", who, 60, 3600) else rejoin_room(body, getattr(self, "rep", None))
+                    elif path == "/room/rejoin": body["_base"] = public_base(self.headers); code, out = (429, {"error": "slow down"}) if limited("rejoin", who, 60, 3600) else rejoin_room(body, getattr(self, "rep", None))
                     elif path == "/extract": body["_rep"] = getattr(self, "rep", None); code, out = (429, {"error": "slow down"}) if limited("extract", who, 150, 60) else extract(body)
                     elif path == "/complete": code, out = complete(body, getattr(self, "rep", None))
                     elif path in ("/transcript", "/calls/ingest"):   # 1.19 (10/21): every call lands in the intake; the phone path is Hermes's own sync job with the manager code
