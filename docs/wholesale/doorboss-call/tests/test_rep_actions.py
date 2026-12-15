@@ -27,7 +27,9 @@ class FakeStore:
         self.notes = {L_A: INJECT, L_B: "Bob's private note", L_E: "Eve's private note"}
     def touches(self, lid): return list(self.t.get(lid, []))
     def touches_many(self, ids): return {i: self.touches(i) for i in ids}
-    def lead_core(self, rep, lid): return dict(self.core[lid]) if lid in self.core else None
+    def lead_core(self, rep, lid):   # like PortalStore: the CRM (and its contact ids) belong to company C1 (= ESR) and the owner
+        if lid not in self.core: return None
+        r = dict(self.core[lid]); r["crm_ok"] = bool(rep.get("super_admin") or rep.get("company_id") == C1); r.setdefault("state_row", lid); return r
     def search(self, rep, text, status, limit): return [dict(lead_id=k, **{kk: v[kk] for kk in ("address", "owner_name", "status")}) for k, v in self.core.items()]
     def history(self, rep, lid): return {"knocks": [{"status": self.core[lid]["status"], "note": self.notes[lid], "text_ok": True}], "appointments": []}
     def my_day(self, rep): return {"appointments": [{"lead_id": k, "when_at": "Tue 12-15 15:00"} for k in self.core], "callbacks_due": []}
@@ -144,8 +146,13 @@ class AskLoop(unittest.TestCase):
 class Tokens(unittest.TestCase):
     def setUp(self):
         self.st = fresh(); os.environ.pop("DOORBOSS_ASSIST_ACTIONS", None); self.calls = []
-        RX._ghl = lambda *a, **k: (self.calls.append(("ghl",) + a), {"opportunities": [{"id": "o1"}]} if a[0] == "GET" and "opportunities" in a[1] else {"contact": {}})[1]
+        self.crm = {"phone": "+17025550101", "email": "garcia@example.com"}
+        RX._ghl = lambda *a, **k: (self.calls.append(("ghl",) + a), {"opportunities": [{"id": "o1"}]} if a[0] == "GET" and "opportunities" in a[1] else {"contact": dict(self.crm)})[1]
         RX._portal = lambda *a, **k: (self.calls.append(("portal",) + a), {})[1]
+    def tearDown(self): os.environ.pop("DOORBOSS_ASSIST_ACTIONS", None); os.environ.pop("DOORBOSS_ASSIST_USED", None)
+    def soon(self, days=20, hm="16:30"):
+        import datetime as dt
+        return (dt.datetime.now(RX._TZ) + dt.timedelta(days=days)).strftime("%Y-%m-%d ") + hm
     def prop(self, rep=ALICE, tool="draft_and_send_text", args=None):
         return RX.propose(rep, tool, args or {"lead_id": L_A, "message": "Hi, it's Alice"})
     def test_dry_run_default_changes_nothing(self):
@@ -204,6 +211,10 @@ class Tokens(unittest.TestCase):
             p = RX.propose(ALICE, "place_call", {"lead_id": L_A})
             out = RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA")
             self.assertIn("/contacts/detail/cA", out["open_url"]); self.assertEqual(self.calls, [])
+            self.calls.clear()
+            p = RX.propose(ALICE, "add_note", {"lead_id": L_A, "note": "promised the checklist"})
+            RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA")
+            self.assertEqual(self.calls[-1][1:3], ("POST", "/contacts/cA/notes")); self.assertEqual(self.calls[-1][3]["userId"], "ghlA")
             no_crm = dict(ALICE, ghl_user_id="")
             p = RX.propose(no_crm, "draft_and_send_text", {"lead_id": L_A, "message": "hello"})
             with self.assertRaises(RA.AskError) as cm: RX.confirm(no_crm, {"token": p["token"], "payload": p["payload"]}, "tokA")
@@ -216,9 +227,45 @@ class Tokens(unittest.TestCase):
         self.assertEqual(RX.resolve_stage("appointment set")[0], "Appointment Booked")
         with self.assertRaises(RA.AskError): RX.propose(ALICE, "add_note", ["not", "a", "dict"])
         with self.assertRaises(RA.AskError): RX.propose(ALICE, "rm -rf" * 20, {"lead_id": L_A})
-        self.assertLessEqual(len(RX.AUDIT_TAIL[-1]["tool"]), 40)
-        mgr_e = RX.propose(OWNER, "add_note", {"lead_id": L_E, "note": "owner can see every company"})
+        self.assertEqual(RX.AUDIT_TAIL[-1]["tool"], "unknown")
+        mgr_e = RX.propose(OWNER, "schedule_callback", {"lead_id": L_E, "when": self.soon()})
         self.assertEqual(mgr_e["payload"]["lead_id"], L_E)
+    def test_review_fixes(self):
+        # 1. another company's rep: no CRM writes at all, even on their own lead; knock-based actions still work
+        for tool, args in (("add_note", {"note": "x y"}), ("draft_and_send_text", {"message": "hi"}), ("place_call", {}), ("move_stage", {"stage": "Docs Requested"})):
+            with self.assertRaises(RA.AskError) as cm: RX.propose(EVE, tool, dict(args, lead_id=L_E))
+            self.assertIn("Elite Solar Recovery only", cm.exception.msg)
+        self.self_ok = RX.propose(EVE, "schedule_callback", {"lead_id": L_E, "when": self.soon()})
+        self.assertFalse(RX.run_tool(EVE, "get_lead", {"lead_id": L_E}, {})["has_crm_record"])
+        # 3. a practice card can't run live, and practice calls give no real call link
+        p = RX.propose(ALICE, "place_call", {"lead_id": L_A})
+        self.assertNotIn("open_url", RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA"))
+        p = self.prop(); os.environ["DOORBOSS_ASSIST_ACTIONS"] = "live"
+        with self.assertRaises(RA.AskError) as cm: RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA")
+        self.assertEqual(cm.exception.code, 409); self.assertEqual(self.calls, [])
+        # 2. the CRM would deliver to a different number than the card showed -> refused, nothing sent
+        self.crm["phone"] = "+17025550000"; p = self.prop()
+        with self.assertRaises(RA.AskError) as cm: RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA")
+        self.assertEqual(cm.exception.code, 409); self.assertFalse([c for c in self.calls if c[1] == "POST"])
+        os.environ.pop("DOORBOSS_ASSIST_ACTIONS")
+        # 4. no CRM contact -> no note (never a fake knock)
+        self.st.core[L_A]["ghl_contact_id"] = ""
+        with self.assertRaises(RA.AskError): RX.propose(ALICE, "add_note", {"lead_id": L_A, "note": "hello there"})
+        self.st.core[L_A]["ghl_contact_id"] = "cA"
+        # 6. no property_state row for the caller's company -> refuse the phone/email change
+        self.st.core[L_A]["state_row"] = None
+        with self.assertRaises(RA.AskError): RX.propose(ALICE, "update_lead_fields", {"lead_id": L_A, "owner_phone": "7025551234"})
+        # 7. hostile limit, DST gap
+        self.assertIn("leads", RX.run_tool(ALICE, "search_my_leads", {"limit": "ten"}, {}))
+        self.assertIn("leads", RX.run_tool(ALICE, "search_my_leads", {"limit": 1e999}, {}))
+        self.assertIsNone(RX.parse_local("2027-03-14 02:30"))
+    def test_single_use_survives_restart(self):
+        import tempfile
+        os.environ["DOORBOSS_ASSIST_USED"] = os.path.join(tempfile.mkdtemp(), "used.json")
+        p = self.prop(); RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA")
+        RX._used.clear()                                           # "restart": the in-memory list is gone
+        with self.assertRaises(RA.AskError) as cm: RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA")
+        self.assertEqual(cm.exception.code, 409)
     def test_audit_has_no_pii(self):
         p = self.prop(); RX.confirm(ALICE, {"token": p["token"], "payload": p["payload"]}, "tokA")
         blob = json.dumps(RX.AUDIT_TAIL[-5:])
