@@ -140,7 +140,8 @@ def _rows_visible(rep, rows, store):
 _MAP = [None]
 def pipeline_map():
     if _MAP[0] is None:
-        try: _MAP[0] = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ghl_pipeline_map.json"), encoding="utf-8"))
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ghl_pipeline_map.json"), encoding="utf-8") as f: _MAP[0] = json.load(f)
         except Exception: _MAP[0] = {"stages": {}, "knock_status_to_stage": {}}
     return _MAP[0]
 STAGE_TO_KNOCK = {"interested": "interested", "call back": "callback", "appointment booked": "appointment", "signed": "signed", "not interested": "not_interested"}
