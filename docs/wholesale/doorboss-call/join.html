@@ -262,6 +262,7 @@ body.preview #pre,body.preview #ended{display:none!important}
   async function join(noCam) {
     $('join').disabled = true; $('joinNoCam').disabled = true; $('preErr').hidden = true; $('join').textContent = 'Joining…';
     try {
+      for (let k = 0; k < 50 && !window.Daily; k++) await new Promise(r => setTimeout(r, 100));   // a fast tap can beat the library on a slow phone
       if (!window.Daily) throw new Error('The video tool did not load. Check your connection and tap again.');
       const call = window.Daily.createCallObject({ subscribeToTracksAutomatically: true }); S.call = call;
       const on = (n, f) => { try { call.on(n, e => { try { f(e || {}); } catch (x) { console.warn(n, x); } }); } catch (x) {} };
@@ -299,5 +300,5 @@ body.preview #pre,body.preview #ended{display:none!important}
   paint();
 })();
 </script>
-<script src="/vendor/daily-js-0.93.0.js"></script>
+<script>if (new URLSearchParams(location.search).get('preview') !== '1') { const d = document.createElement('script'); d.src = '/vendor/daily-js-0.93.0.js'; document.body.appendChild(d); }   /* the rep's live preview never needs the video library */</script>
 </body></html>

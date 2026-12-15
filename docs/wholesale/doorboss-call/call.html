@@ -225,7 +225,7 @@ html.embed .vids{max-height:24vh}html.embed header{padding:6px 10px}html.embed h
   function presDevice() {
     const d = S.dev, el = $('devLine'), w = d ? d.w : 390, h = d ? d.h : 844, kind = d ? d.kind : 'phone';
     el.className = d ? 'on' : ''; el.textContent = d ? 'Homeowner is on a ' + d.kind + ' (' + d.w + '×' + d.h + (d.kind !== 'computer' ? ', ' + d.o : '') + ')' : S.remote ? 'Homeowner is on the plain video link: slides on their screen need the new link (or use "Share my screen")' : 'Homeowner not on yet';
-    const box = $('pframe'), f = $('pv'), maxW = kind === 'computer' ? 300 : (window.innerWidth < 640 ? 170 : 210), sc = Math.min(maxW / w, 440 / h);
+    const box = $('pframe'), f = $('pv'), maxW = kind === 'computer' ? 300 : w > h ? (window.innerWidth < 640 ? Math.min(330, window.innerWidth - 60) : 360) : (window.innerWidth < 640 ? 170 : 210), sc = Math.min(maxW / w, 440 / h);
     f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = 'scale(' + sc + ')'; box.style.width = Math.round(w * sc) + 'px'; box.style.height = Math.round(h * sc) + 'px'; box.className = 'pframe' + (kind === 'computer' ? ' computer' : '');
     $('pvCap').textContent = d ? 'Exactly what they see now' : 'Preview at a typical phone size';
   }

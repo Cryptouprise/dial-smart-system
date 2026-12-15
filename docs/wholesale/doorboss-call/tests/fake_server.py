@@ -5,8 +5,8 @@
 import os, sys, secrets, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.dirname(HERE)
 PORT = int(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else 8102
-os.environ.update({"DOORBOSS_CALL_CODE": "test-call-code-123", "DOORBOSS_ORIGINS": "http://127.0.0.1:%d" % PORT, "DOORBOSS_STATIC": SRC,
-                   "DOORBOSS_STATE": os.path.join(tempfile.mkdtemp(prefix="dbai-"), "state.json"), "DAILY_API_KEY": "", "DOORBOSS_RECORD": "0"})
+os.environ.update({k: v for k, v in {"DOORBOSS_CALL_CODE": "test-call-code-123", "DOORBOSS_ORIGINS": "http://127.0.0.1:%d" % PORT, "DOORBOSS_STATIC": SRC,
+                   "DOORBOSS_STATE": os.path.join(tempfile.mkdtemp(prefix="dbai-"), "state.json"), "DAILY_API_KEY": "", "DOORBOSS_RECORD": "0"}.items() if not (k == "DOORBOSS_STATIC" and os.environ.get(k))})   # DOORBOSS_STATIC may be overridden (before/after screenshots)
 sys.path.insert(0, SRC)
 import doorboss_ai as D
 
